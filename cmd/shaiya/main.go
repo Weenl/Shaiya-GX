@@ -337,6 +337,8 @@ func run(dataDir string, cfg app.Config, w, h int, api platform.RendererPreferen
 	var pacer framePacer
 	for win.Poll() && !a.Quit && ctx.Err() == nil {
 		now := platform.Time()
+		focused := win.Focused() && !win.Minimized()
+		a.SetWindowFocused(focused)
 		if err := frame(now-last, false); err != nil {
 			return err
 		}
@@ -344,7 +346,7 @@ func run(dataDir string, cfg app.Config, w, h int, api platform.RendererPreferen
 		if win.Minimized() {
 			time.Sleep(time.Second / 60)
 		}
-		pacer.wait(a.FrameLimit())
+		pacer.wait(frameLimit(a.FrameLimit(), focused || a.Loading()))
 	}
 	return nil
 }

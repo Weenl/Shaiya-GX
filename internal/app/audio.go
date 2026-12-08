@@ -19,6 +19,16 @@ func (a *App) audioError(file string, err error) {
 		a.soundErrors[file] = true
 	}
 }
+
+// SetWindowFocused silences audio when the window does not hold input focus,
+// matching EP5.4 DirectSound8 secondary buffers created without
+// DSBCAPS_GLOBALFOCUS (Game.exe 0x00539f40, 0x005a88d0, 0x005ab570,
+// 0x005ab3d0 and 0x005ab840).
+func (a *App) SetWindowFocused(focused bool) {
+	if a.sound != nil {
+		a.sound.SetMuted(!focused)
+	}
+}
 func (a *App) playSound(name string, x, z float32) {
 	a.playSoundWithin(name, x, z, 40)
 }

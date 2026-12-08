@@ -35,6 +35,7 @@ type Engine struct {
 	musicName                        string
 	volume                           float64
 	musicMix, effectsMix, ambientMix float64
+	muted                            bool
 }
 
 // New creates the process's single audio context. Asset loading stays lazy.
@@ -55,20 +56,49 @@ func (e *Engine) SetVolume(volume float64) {
 	if e.music == nil && e.volume > 0 {
 		e.musicName = ""
 	}
+	e.applyVolumes()
+}
+
+func (e *Engine) effectiveVolume() float64 {
+	if e.muted {
+		return 0
+	}
+	return e.volume
+}
+
+func (e *Engine) applyVolumes() {
+	vol := e.effectiveVolume()
 	for _, v := range e.voices {
-		v.player.SetVolume(e.volume * e.effectsMix * v.gain)
+		if v.player != nil {
+			v.player.SetVolume(vol * e.effectsMix * v.gain)
+		}
 	}
 	for _, v := range e.loops {
+		if v.player == nil {
+			continue
+		}
 		mix := e.ambientMix
 		if v.music {
 			mix = e.musicMix
 		}
-		v.player.SetVolume(e.volume * mix * v.gain)
+		v.player.SetVolume(vol * mix * v.gain)
 	}
 	if e.music != nil {
-		e.music.SetVolume(e.volume * e.musicMix * 0.4)
+		e.music.SetVolume(vol * e.musicMix * 0.4)
 	}
 }
+
+// SetMuted silences output without altering the configured volume or mix.
+func (e *Engine) SetMuted(muted bool) {
+	if e.muted == muted {
+		return
+	}
+	e.muted = muted
+	e.applyVolumes()
+}
+
+// Muted reports whether output is currently silenced by SetMuted.
+func (e *Engine) Muted() bool { return e.muted }
 
 // SetMix changes the native music/effect channels, including active voices.
 func (e *Engine) SetMix(music, effects, ambient float64) {
@@ -138,7 +168,7 @@ func (e *Engine) rememberPCM(key string, pcm []byte) {
 	e.cacheBytes += len(pcm)
 }
 func (e *Engine) Play(file string, gain float64) error {
-	if !e.readyNow() || e.volume == 0 || e.effectsMix == 0 {
+	if !e.readyNow() || e.muted || e.volume == 0 || e.effectsMix == 0 {
 		return nil
 	}
 	if math.IsNaN(gain) {
@@ -159,7 +189,7 @@ func (e *Engine) Play(file string, gain float64) error {
 	}
 	gain = math.Max(0, math.Min(1, gain))
 	p := e.context.NewPlayer(bytes.NewReader(pcm))
-	p.SetVolume(e.volume * e.effectsMix * gain)
+	p.SetVolume(e.effectiveVolume() * e.effectsMix * gain)
 	p.Play()
 	e.voices = append(e.voices, voice{p, gain})
 	return nil
@@ -233,7 +263,7 @@ func (e *Engine) Music(file string) error {
 		return err
 	}
 	e.music = e.context.NewPlayer(&loopReader{pcm: pcm})
-	e.music.SetVolume(e.volume * e.musicMix * 0.4)
+	e.music.SetVolume(e.effectiveVolume() * e.musicMix * 0.4)
 	e.music.Play()
 	return nil
 }

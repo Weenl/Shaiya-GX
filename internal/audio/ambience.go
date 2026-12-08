@@ -92,7 +92,7 @@ func (e *Engine) Ambience(targets []LoopTarget, dt float64) error {
 		if v.music {
 			mix = e.musicMix
 		}
-		v.player.SetVolume(e.volume * mix * v.gain)
+		v.player.SetVolume(e.effectiveVolume() * mix * v.gain)
 	}
 	return first
 }

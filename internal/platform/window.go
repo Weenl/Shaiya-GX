@@ -184,6 +184,9 @@ func (w *Window) Poll() bool {
 
 func (w *Window) Minimized() bool { return w.GetAttrib(glfw.Iconified) != 0 }
 
+// Focused reports whether the window has the input focus.
+func (w *Window) Focused() bool { return w.GetAttrib(glfw.Focused) != 0 }
+
 // Time is seconds since GLFW initialization.
 func Time() float64 { return glfw.GetTime() }
 
